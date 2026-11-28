@@ -1,5 +1,7 @@
 // UTT Study Coach Worker (utt.tidyassistant.com).
+// Also serves the live parent page (worker/parent.js) at /p/<token>.
 // Serves the app from the public GitHub repo sunihard-bit/utt-study (folder site/) and keeps cloud backups in KV (binding BACKUP).
+import { TOKEN, parentApi, parentPage, parentManifest } from "./parent.js";
 const ORIGIN = "https://raw.githubusercontent.com/sunihard-bit/utt-study/main/site";
 const TYPES = { html:"text/html; charset=utf-8", js:"text/javascript; charset=utf-8", webmanifest:"application/manifest+json", png:"image/png", json:"application/json" };
 const CODE = /^[a-z2-9]{16}$/;
@@ -30,6 +32,18 @@ export default {
   async fetch(req, env){
     const url = new URL(req.url);
     if(url.pathname.startsWith("/api/backup/")) return api(req, env, url.pathname.slice(12));
+    if(url.pathname.startsWith("/api/parent/")){
+      const d = await parentApi(env, url.pathname.slice(12));
+      return d ? json(d) : json({error:"not found"}, 404);
+    }
+    const pm = url.pathname.match(/^\/p\/([a-z2-9]{20})(\/manifest\.webmanifest)?\/?$/);
+    if(pm && TOKEN.test(pm[1]) && req.method === "GET"){
+      const known = await env.BACKUP.get("p:" + pm[1]);
+      if(!known) return new Response("This link isn't valid.", { status:404, headers:{ "content-type":"text/plain; charset=utf-8", ...SEC } });
+      const priv = { "cache-control":"no-store", "x-robots-tag":"noindex", "referrer-policy":"no-referrer", "x-content-type-options":"nosniff" };
+      return pm[2] ? new Response(parentManifest(pm[1]), { headers:{ "content-type":TYPES.webmanifest, ...priv } })
+                   : new Response(parentPage(pm[1]), { headers:{ "content-type":TYPES.html, ...priv } });
+    }
     if(req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status:405 });
     let path = url.pathname;
     if(path === "/" || !/\.[a-z0-9]+$/i.test(path)) path = "/index.html";

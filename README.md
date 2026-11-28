@@ -24,3 +24,7 @@ A study app for Suri's Year 1 Diploma in Software Engineering courses at UTT: NT
 ## Cloud backup
 
 Progress is saved on the phone and, every ~30 seconds while studying, to Cloudflare KV namespace `utt-study-backups` under key `b:<backup code>`. The backup code is shown in the app under Progress → Settings and restores everything on a new phone.
+
+## Live parent page
+
+`/p/<token>` on the same domain is a read-only progress page for a parent (works on any phone, can be added to the home screen, refreshes every minute). It is served by the Worker (`worker/parent.js`) and reads KV key `p:<token>` = `{"codes":[backup codes]}`. It shows a summary only: the backup code, parent PIN and raw backup never leave the Worker. Several codes can be listed (e.g. two devices): answers and quizzes are de-duplicated, and a code that was linked into another one is followed. To give a new parent link, add a `p:<20 random chars a-z2-9>` key. `build.py` writes `worker/meta.js` (topic and subject names) for it, so redeploy the Worker after content changes: modules `worker.js`, `parent.js`, `meta.js`, KV binding `BACKUP`.
