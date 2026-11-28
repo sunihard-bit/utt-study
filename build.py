@@ -73,6 +73,7 @@ self.addEventListener("fetch", e => {
 
 files = {"/index.html": ("text/html; charset=utf-8", HEAD + APP + TAIL), "/sw.js": ("text/javascript; charset=utf-8", SW),
          "/manifest.webmanifest": ("application/manifest+json", json.dumps(MANIFEST, indent=1))}
+files["/parent.html"] = ("text/html; charset=utf-8", (src / "parent.html").read_text())  # live parent page, served by the Worker at /p/<token>
 for p, (_, body) in files.items(): (SITE / p.lstrip("/")).write_text(body)
 icons = {}
 for f in sorted((ROOT / "icons").glob("*.png")):

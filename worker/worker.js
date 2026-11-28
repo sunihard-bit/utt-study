@@ -1,7 +1,7 @@
 // UTT Study Coach Worker (utt.tidyassistant.com).
 // Also serves the live parent page (worker/parent.js) at /p/<token>.
 // Serves the app from the public GitHub repo sunihard-bit/utt-study (folder site/) and keeps cloud backups in KV (binding BACKUP).
-import { TOKEN, parentApi, parentPage, parentManifest } from "./parent.js";
+import { TOKEN, parentApi, parentManifest } from "./parent.js";
 const ORIGIN = "https://raw.githubusercontent.com/sunihard-bit/utt-study/main/site";
 const TYPES = { html:"text/html; charset=utf-8", js:"text/javascript; charset=utf-8", webmanifest:"application/manifest+json", png:"image/png", json:"application/json" };
 const CODE = /^[a-z2-9]{16}$/;
@@ -41,8 +41,10 @@ export default {
       const known = await env.BACKUP.get("p:" + pm[1]);
       if(!known) return new Response("This link isn't valid.", { status:404, headers:{ "content-type":"text/plain; charset=utf-8", ...SEC } });
       const priv = { "cache-control":"no-store", "x-robots-tag":"noindex", "referrer-policy":"no-referrer", "x-content-type-options":"nosniff" };
-      return pm[2] ? new Response(parentManifest(pm[1]), { headers:{ "content-type":TYPES.webmanifest, ...priv } })
-                   : new Response(parentPage(pm[1]), { headers:{ "content-type":TYPES.html, ...priv } });
+      if(pm[2]) return new Response(parentManifest(pm[1]), { headers:{ "content-type":TYPES.webmanifest, ...priv } });
+      const r = await fetch(ORIGIN + "/parent.html", { cf:{ cacheTtl:60, cacheEverything:true } }); // the page itself lives in src/parent.html
+      if(!r.ok) return new Response("Please try again in a minute.", { status:503, headers:{ "content-type":"text/plain; charset=utf-8", ...priv } });
+      return new Response((await r.text()).replaceAll("__TOKEN__", pm[1]), { headers:{ "content-type":TYPES.html, ...priv } });
     }
     if(req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status:405 });
     let path = url.pathname;
